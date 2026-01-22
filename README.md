@@ -54,6 +54,11 @@ python claude_history.py search "config" --from 2026-01-01 --to 2026-01-15
 
 # Deep search (slower, searches full session files)
 python claude_history.py search "function" --deep
+
+# Search by role (requires --deep)
+python claude_history.py search "error" --deep --role assistant  # Claude's responses only
+python claude_history.py search "fix this" --deep --role user    # Your messages only
+python claude_history.py search "bug" --deep --role all          # Both (default)
 ```
 
 **Example Output:**
@@ -188,10 +193,12 @@ These tools read from the following files in `~/.claude`:
 
 | File | Description |
 |------|-------------|
-| `history.jsonl` | Global message history index |
+| `history.jsonl` | Global message history index (user prompts only) |
 | `stats-cache.json` | Usage statistics and token counts |
 | `projects/*/sessions-index.json` | Session metadata per project |
-| `projects/*/*.jsonl` | Full conversation transcripts |
+| `projects/*/*.jsonl` | Full conversation transcripts (user + assistant + tools) |
+
+**Note on `--deep` search:** The basic search uses `history.jsonl` which only contains your prompts. Use `--deep` to search through full session files, which includes Claude's responses. This is slower but necessary for searching by `--role assistant`.
 
 ---
 
@@ -212,6 +219,7 @@ These tools read from the following files in `~/.claude`:
 | `--to` | End date (YYYY-MM-DD) |
 | `--limit, -l` | Max results (default: 20) |
 | `--deep` | Deep search through session files |
+| `--role, -r` | Filter by role: `user`, `assistant`, or `all` (requires `--deep`) |
 
 ### claude_stats.py
 
@@ -306,6 +314,11 @@ claude-tools/
 5. **Track costs over time** - Monitor your usage:
    ```bash
    python claude_stats.py cost
+   ```
+
+6. **Search Claude's responses** - Find something Claude said:
+   ```bash
+   python claude_history.py search "authentication" --deep --role assistant
    ```
 
 ---

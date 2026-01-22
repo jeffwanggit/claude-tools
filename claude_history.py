@@ -6,11 +6,13 @@ A beautiful CLI tool to search across all your Claude Code conversations,
 filter by project, date, and more.
 
 Usage:
-    python claude_history.py search "terraform"              # Full-text search
-    python claude_history.py search "bug" --project myapp    # Filter by project
-    python claude_history.py search "deploy" --days 7        # Last 7 days
-    python claude_history.py list                            # Recent messages
-    python claude_history.py list --limit 100                # More results
+    python claude_history.py search "terraform"                        # Full-text search
+    python claude_history.py search "bug" --project myapp              # Filter by project
+    python claude_history.py search "deploy" --days 7                  # Last 7 days
+    python claude_history.py search "error" --deep --role assistant    # Search Claude's responses
+    python claude_history.py search "fix" --deep --role user           # Search your messages
+    python claude_history.py list                                      # Recent messages
+    python claude_history.py list --limit 100                          # More results
 """
 
 import argparse
@@ -134,10 +136,14 @@ def search_history(pattern: str, project_filter: str = None,
 
 
 def search_sessions_deep(pattern: str, project_filter: str = None,
-                         days: int = None, limit: int = 20) -> list:
+                         days: int = None, limit: int = 20,
+                         role_filter: str = 'all') -> list:
     """
     Deep search through all session JSONL files.
     More thorough but slower than history.jsonl search.
+
+    Args:
+        role_filter: 'user' for your messages, 'assistant' for Claude's responses, 'all' for both
     """
     matches = []
 
@@ -172,8 +178,9 @@ def search_sessions_deep(pattern: str, project_filter: str = None,
             branch = session_branches.get(session_id, '')
 
             for msg in load_jsonl(session_file):
-                # Only search user messages
-                if msg.get('type') != 'user':
+                # Filter by role
+                msg_type = msg.get('type', '')
+                if role_filter != 'all' and msg_type != role_filter:
                     continue
 
                 content = extract_message_content(msg)
@@ -395,11 +402,13 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  %(prog)s search "terraform"              Search for "terraform"
-  %(prog)s search "bug" --project myapp    Search in specific project
-  %(prog)s search "deploy" --days 7        Search last 7 days
-  %(prog)s list                            List recent messages
-  %(prog)s list --limit 50                 List more messages
+  %(prog)s search "terraform"                        Search for "terraform"
+  %(prog)s search "bug" --project myapp              Search in specific project
+  %(prog)s search "deploy" --days 7                  Search last 7 days
+  %(prog)s search "error" --deep --role assistant    Search Claude's outputs only
+  %(prog)s search "fix" --deep --role user           Search your messages only
+  %(prog)s list                                      List recent messages
+  %(prog)s list --limit 50                           List more messages
         """
     )
 
@@ -414,6 +423,8 @@ Examples:
     search_parser.add_argument('--to', dest='to_date', help='End date (YYYY-MM-DD)')
     search_parser.add_argument('--limit', '-l', type=int, default=20, help='Max results (default: 20)')
     search_parser.add_argument('--deep', action='store_true', help='Deep search through all session files')
+    search_parser.add_argument('--role', '-r', choices=['user', 'assistant', 'all'], default='all',
+                               help='Filter by message role: user (your messages), assistant (Claude), all (default)')
 
     # List command
     list_parser = subparsers.add_parser('list', help='List recent messages')
@@ -428,7 +439,8 @@ Examples:
                 args.pattern,
                 project_filter=args.project,
                 days=args.days,
-                limit=args.limit
+                limit=args.limit,
+                role_filter=args.role
             )
         else:
             matches = search_history(
